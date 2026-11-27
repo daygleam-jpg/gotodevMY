@@ -1,52 +1,56 @@
+
 package main
 
 import (
-  "fmt"
-  "sync"
+    "fmt"
+    "sync"
+    "time"
 )
 
-func worker(id int, jobs <-chan int, results chan<- int) {
-  for num := range jobs {
-  fmt.Println("Worker %d received: %d\n", id, num)
-      time.Sleep(500 * time.Millisecond)
-      result := num * num
-      results <- result
-  }
+const (
+    workerCount = 3
+    jobCount    = 10
+)
+
+func worker(
+    id int,
+    jobs <-chan int,
+    results chan<- int,
+    wg *sync.WaitGroup,
+) {
+    defer wg.Done()
+
+    for num := range jobs {
+        fmt.Printf("Worker %d received: %d\n", id, num)
+
+        time.Sleep(500 * time.Millisecond)
+
+        result := num * num
+        results <- result
+    }
 }
 
 func main() {
-var wg sync.WaitGroup
+    var wg sync.WaitGroup
+
     jobs := make(chan int)
-    results := make(chan int, 10)
+    results := make(chan int, jobCount)
 
-    // Запускаем 3 воркера
-    for i := 1; i <= 3; i++ {
-    wg.Add(1)
+    for i := 1; i <= workerCount; i++ {
+        wg.Add(1)
+        go worker(i, jobs, results, &wg)
+    }
 
-    go func(id int) {
-        defer wg.Done()
-        worker(id, jobs, results)
-    }(i)
-}
-
-    // Отправляем 10 задач
-    for i := 1; i <= 10; i++ {
+    for i := 1; i <= jobCount; i++ {
         jobs <- i
     }
+
     close(jobs)
-go func() {
+
     wg.Wait()
     close(results)
-}()
-    // Получаем результаты
-  for result := range results {
-    fmt.Println("Result:", result)
+
+    for result := range results {
+        fmt.Println("Result:", result)
+    }
 }
-}
-```
-// Реализовать пул из 3-х воркеров, которые:
-// - получают задачи (в задачах просто спим и что-то печатаем, например) из
-// общего канала;
-// - вычисляют квадрат числа и отправляют результат в общий канал.
-// Главная горутина создаёт N задач, распределяет их по воркерам и выводит
-// результаты.
